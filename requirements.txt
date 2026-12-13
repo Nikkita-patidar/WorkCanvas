@@ -1,0 +1,17 @@
+# Web framework + server
+fastapi>=0.115
+uvicorn[standard]>=0.30
+
+# Data validation and settings
+pydantic>=2.7
+python-dotenv>=1.0
+
+# Database
+sqlalchemy>=2.0
+
+# AI
+anthropic>=0.40
+
+# Testing
+pytest>=8.0
+httpx>=0.27
