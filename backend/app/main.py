@@ -2,10 +2,14 @@
 
 Run with:  uvicorn backend.app.main:app --port 8000
 """
+import base64
+import binascii
 import mimetypes
+import secrets
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.config import FRONTEND_DIR, settings
@@ -30,6 +34,37 @@ app = FastAPI(
     version=settings.version,
     lifespan=lifespan,
 )
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",       # browsers must not guess file types
+    "X-Frame-Options": "DENY",                 # other sites can't embed WorkCanvas in a frame
+    "Referrer-Policy": "no-referrer",
+}
+
+
+def password_ok(header: str) -> bool:
+    """Check an HTTP Basic "Authorization" header against APP_PASSWORD (any username)."""
+    if not header.startswith("Basic "):
+        return False
+    try:
+        decoded = base64.b64decode(header[6:], validate=True).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError):
+        return False
+    _, _, password = decoded.partition(":")
+    return secrets.compare_digest(password.encode(), settings.app_password.encode())
+
+
+@app.middleware("http")
+async def protect(request: Request, call_next):
+    # /api/health stays open so hosting services can check the app is running.
+    if settings.app_password and request.url.path != "/api/health":
+        if not password_ok(request.headers.get("authorization", "")):
+            return Response("Password required", status_code=401, headers={
+                "WWW-Authenticate": 'Basic realm="WorkCanvas", charset="UTF-8"', **SECURITY_HEADERS})
+    response = await call_next(request)
+    response.headers.update(SECURITY_HEADERS)
+    return response
+
 
 # API routes must be registered BEFORE the static frontend mount,
 # otherwise the frontend would catch the /api/... URLs.

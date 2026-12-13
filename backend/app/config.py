@@ -23,7 +23,7 @@ if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
 class Settings:
     app_name: str = "WorkCanvas"
     app_tagline: str = "Turn your ideas into visual workflows."
-    version: str = "0.1.0"
+    version: str = "1.0.0"
 
     def __init__(self) -> None:
         self.anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "").strip()
@@ -34,6 +34,8 @@ class Settings:
         if url.startswith("sqlite:///./"):
             url = f"sqlite:///{(BASE_DIR / url[len('sqlite:///./'):]).as_posix()}"
         self.database_url: str = url
+        # Optional: when set, the whole app asks for this password (for deployments).
+        self.app_password: str = os.getenv("APP_PASSWORD", "").strip()
 
     @property
     def ai_configured(self) -> bool:

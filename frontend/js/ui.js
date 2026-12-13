@@ -75,10 +75,17 @@ export function confirmDialog({ title, message, confirmText = "Confirm", danger 
         </div>
       </form>`);
     document.body.appendChild(dialog);
-    dialog.addEventListener("close", () => {
-      resolve(dialog.returnValue === "ok");
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      if (dialog.open) dialog.close();
       dialog.remove();
-    });
+      resolve(ok);
+    };
+    dialog.querySelectorAll("button[value]").forEach((b) =>
+      b.addEventListener("click", (e) => { e.preventDefault(); finish(b.value === "ok"); }));
+    dialog.addEventListener("close", () => finish(false)); // Escape key
     dialog.showModal();
     dialog.querySelector('[value="cancel"]').focus();
   });
