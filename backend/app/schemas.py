@@ -89,3 +89,16 @@ class WorkflowOut(WorkflowCreate):
     id: int
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+
+class ValidationIssue(BaseModel):
+    code: str                  # machine-readable, e.g. "MISSING_START"
+    message: str               # plain-English explanation for the user
+    node_id: str | None = None # the step it's about, so the editor can highlight it
+    edge_id: str | None = None # the connection it's about
+
+
+class ValidationResult(BaseModel):
+    valid: bool                # True when there are no errors (warnings are OK)
+    errors: list[ValidationIssue] = Field(default_factory=list)
+    warnings: list[ValidationIssue] = Field(default_factory=list)

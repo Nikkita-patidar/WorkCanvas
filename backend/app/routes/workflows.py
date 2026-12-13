@@ -1,11 +1,19 @@
-"""Saved-workflow endpoints: create, list, open, update, delete."""
+"""Workflow endpoints: validate, plus create, list, open, update, delete."""
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app import models
 from backend.app.database import get_db
-from backend.app.schemas import WorkflowCreate, WorkflowOut, WorkflowSummary, WorkflowUpdate
+from backend.app.schemas import (
+    ValidationResult,
+    WorkflowCreate,
+    WorkflowGraph,
+    WorkflowOut,
+    WorkflowSummary,
+    WorkflowUpdate,
+)
+from backend.app.services.validator import validate_workflow
 
 router = APIRouter(prefix="/api/workflows", tags=["workflows"])
 
@@ -15,6 +23,12 @@ def get_or_404(db: Session, workflow_id: int) -> models.Workflow:
     if workflow is None:
         raise HTTPException(status_code=404, detail=f"Workflow {workflow_id} not found")
     return workflow
+
+
+@router.post("/validate", response_model=ValidationResult)
+def validate(graph: WorkflowGraph):
+    """Check a workflow's structure without saving it."""
+    return validate_workflow(graph)
 
 
 @router.get("", response_model=list[WorkflowSummary])
