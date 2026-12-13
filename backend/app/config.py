@@ -23,7 +23,12 @@ class Settings:
     def __init__(self) -> None:
         self.anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "").strip()
         self.anthropic_model: str = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5").strip()
-        self.database_url: str = os.getenv("DATABASE_URL", "sqlite:///./workcanvas.db").strip()
+        url = os.getenv("DATABASE_URL", "").strip() or "sqlite:///./workcanvas.db"
+        # Make a relative SQLite path ("./file.db") relative to the project
+        # folder, so the same database is used no matter where you start the server.
+        if url.startswith("sqlite:///./"):
+            url = f"sqlite:///{(BASE_DIR / url[len('sqlite:///./'):]).as_posix()}"
+        self.database_url: str = url
 
     @property
     def ai_configured(self) -> bool:

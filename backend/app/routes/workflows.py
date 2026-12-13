@@ -1,0 +1,70 @@
+"""Saved-workflow endpoints: create, list, open, update, delete."""
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from backend.app import models
+from backend.app.database import get_db
+from backend.app.schemas import WorkflowCreate, WorkflowOut, WorkflowSummary, WorkflowUpdate
+
+router = APIRouter(prefix="/api/workflows", tags=["workflows"])
+
+
+def get_or_404(db: Session, workflow_id: int) -> models.Workflow:
+    workflow = db.get(models.Workflow, workflow_id)
+    if workflow is None:
+        raise HTTPException(status_code=404, detail=f"Workflow {workflow_id} not found")
+    return workflow
+
+
+@router.get("", response_model=list[WorkflowSummary])
+def list_workflows(db: Session = Depends(get_db)):
+    """All saved workflows, most recently updated first."""
+    rows = db.scalars(
+        select(models.Workflow).order_by(models.Workflow.updated_at.desc(), models.Workflow.id.desc())
+    ).all()
+    return [
+        WorkflowSummary(
+            id=w.id,
+            name=w.name,
+            description=w.description,
+            node_count=len(w.nodes),
+            edge_count=len(w.edges),
+            created_at=w.created_at,
+            updated_at=w.updated_at,
+        )
+        for w in rows
+    ]
+
+
+@router.get("/{workflow_id}", response_model=WorkflowOut)
+def get_workflow(workflow_id: int, db: Session = Depends(get_db)):
+    return get_or_404(db, workflow_id)
+
+
+@router.post("", response_model=WorkflowOut, status_code=status.HTTP_201_CREATED)
+def create_workflow(payload: WorkflowCreate, db: Session = Depends(get_db)):
+    workflow = models.Workflow(**payload.model_dump())
+    db.add(workflow)
+    db.commit()
+    db.refresh(workflow)
+    return workflow
+
+
+@router.put("/{workflow_id}", response_model=WorkflowOut)
+def update_workflow(workflow_id: int, payload: WorkflowUpdate, db: Session = Depends(get_db)):
+    workflow = get_or_404(db, workflow_id)
+    changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+    for field, value in changes.items():
+        setattr(workflow, field, value)
+    db.commit()
+    db.refresh(workflow)
+    return workflow
+
+
+@router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_workflow(workflow_id: int, db: Session = Depends(get_db)):
+    workflow = get_or_404(db, workflow_id)
+    db.delete(workflow)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
