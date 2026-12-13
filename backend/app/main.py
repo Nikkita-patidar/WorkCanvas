@@ -63,6 +63,7 @@ async def protect(request: Request, call_next):
                 "WWW-Authenticate": 'Basic realm="WorkCanvas", charset="UTF-8"', **SECURITY_HEADERS})
     response = await call_next(request)
     response.headers.update(SECURITY_HEADERS)
+    response.headers.setdefault("Cache-Control", "no-cache")
     return response
 
 
