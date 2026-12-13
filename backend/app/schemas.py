@@ -130,3 +130,16 @@ class StepExplanation(BaseModel):
 class ExplainResponse(BaseModel):
     summary: str
     steps: list[StepExplanation]
+
+
+# ---------- Documentation ----------
+
+class DocumentRequest(ExplainRequest):
+    format: Literal["markdown", "text"] = "markdown"
+    explanation: ExplainResponse | None = None  # optional AI explanation to include
+
+
+class DocumentResponse(BaseModel):
+    format: Literal["markdown", "text"]
+    filename: str
+    content: str

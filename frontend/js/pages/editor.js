@@ -12,6 +12,7 @@ import { aiSetupNotice } from "../components.js";
 import { WorkflowCanvas } from "../editor/canvas.js";
 import { History } from "../editor/history.js";
 import { snap } from "../editor/geometry.js";
+import { buildSvg, svgToPng, downloadBlob, downloadText, workflowToJson, slugify } from "../editor/export.js";
 
 const DEFAULT_LABELS = { start: "Start", action: "New action", condition: "Decision?", end: "End" };
 const STEP_HELP = {
@@ -117,6 +118,19 @@ export default {
             <button class="btn btn-ghost btn-sm" id="ed-arrange" title="Arrange steps neatly">${ic("layout")}<span class="btn-label">Auto-arrange</span></button>
           </div>
           <button class="btn btn-ghost btn-sm" id="ed-status" title="Show problems"></button>
+          <div class="menu-wrap">
+            <button class="btn btn-secondary" id="ed-export" aria-haspopup="menu" aria-expanded="false">${ic("download")}<span class="btn-label">Export</span>${ic("chevronDown")}</button>
+            <div class="menu" id="ed-export-menu" role="menu" hidden>
+              <button role="menuitem" data-export="docs">${ic("file")}<span>View documentation…</span></button>
+              <div class="menu-sep"></div>
+              <div class="menu-label">Download</div>
+              <button role="menuitem" data-export="json">${ic("code")}<span>Workflow data <small>.json</small></span></button>
+              <button role="menuitem" data-export="svg">${ic("canvas")}<span>Diagram <small>.svg</small></span></button>
+              <button role="menuitem" data-export="png">${ic("image")}<span>Image <small>.png</small></span></button>
+              <button role="menuitem" data-export="md">${ic("file")}<span>Documentation <small>.md</small></span></button>
+              <button role="menuitem" data-export="txt">${ic("file")}<span>Documentation <small>.txt</small></span></button>
+            </div>
+          </div>
           <button class="btn btn-primary" id="ed-save" title="Save (Ctrl+S)">${ic("save")}<span class="btn-label">Save</span></button>
         </div>
 
@@ -337,6 +351,105 @@ export default {
       if (ctx.isActive() && tab === "explain") renderPanel();
     }
 
+    // ---------- Export ----------
+    const fileBase = () => slugify(wf.name);
+    const docRequest = (format) => ({
+      ...graphOf(wf),
+      format,
+      explanation: explanation && explanation.data && !explanation.stale ? explanation.data : null,
+    });
+
+    async function runExport(kind) {
+      try {
+        if (kind === "docs") return openDocs();
+        if (kind === "json") {
+          downloadText(workflowToJson(wf), `${fileBase()}.json`, "application/json");
+        } else if (kind === "svg" || kind === "png") {
+          if (!wf.nodes.length) return toast("Add some steps before exporting the diagram.", "warning");
+          const built = buildSvg(canvas);
+          if (kind === "svg") downloadText(built.svg, `${fileBase()}.svg`, "image/svg+xml");
+          else downloadBlob(await svgToPng(built, 2), `${fileBase()}.png`);
+        } else {
+          const doc = await api.document(docRequest(kind === "md" ? "markdown" : "text"));
+          downloadText(doc.content, doc.filename, kind === "md" ? "text/markdown" : "text/plain");
+        }
+        toast("Download started.", "success", 2500);
+      } catch (error) {
+        toast(`Export failed: ${error.message}`, "error");
+      }
+    }
+
+    async function openDocs() {
+      const dialog = document.createElement("dialog");
+      dialog.className = "dialog dialog-wide";
+      let format = "markdown";
+      let doc = null;
+      document.body.appendChild(dialog);
+
+      async function load() {
+        render(dialog.querySelector("#doc-body"), html`<div class="loading-block"><span class="spinner"></span>Writing documentation…</div>`);
+        try {
+          doc = await api.document(docRequest(format));
+          const pre = document.createElement("pre");
+          pre.className = "doc-preview";
+          pre.textContent = doc.content;
+          dialog.querySelector("#doc-body").replaceChildren(pre);
+        } catch (error) {
+          doc = null;
+          render(dialog.querySelector("#doc-body"), html`<div class="mini-issue error">${ic("alert")}${error.message}</div>`);
+        }
+      }
+
+      render(dialog, html`
+        <div class="dialog-body">
+          <div class="row" style="margin-bottom:12px">
+            <h2 style="margin:0">Documentation</h2><span class="spacer"></span>
+            <div class="segmented" role="group" aria-label="Format">
+              <button class="active" data-format="markdown">Markdown</button><button data-format="text">Plain text</button>
+            </div>
+          </div>
+          <p class="small muted" style="margin-bottom:12px">Generated from the workflow's steps, branches and validation${
+            explanation && explanation.data && !explanation.stale ? ", including the AI explanation" : ". Tip: run Explain first to include plain-language descriptions"}.</p>
+          <div id="doc-body"></div>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn btn-secondary" id="doc-copy">${ic("copy")}Copy</button>
+          <button class="btn btn-primary" id="doc-download">${ic("download")}Download</button>
+          <button class="btn btn-ghost" id="doc-close">Close</button>
+        </div>`);
+
+      dialog.querySelectorAll("[data-format]").forEach((b) => b.addEventListener("click", () => {
+        format = b.dataset.format;
+        dialog.querySelectorAll("[data-format]").forEach((x) => x.classList.toggle("active", x === b));
+        load();
+      }));
+      dialog.querySelector("#doc-copy").addEventListener("click", async () => {
+        if (!doc) return;
+        try { await navigator.clipboard.writeText(doc.content); toast("Copied to clipboard.", "success", 2000); }
+        catch { toast("Couldn't copy. Select the text and press Ctrl+C instead.", "warning"); }
+      });
+      dialog.querySelector("#doc-download").addEventListener("click", () => {
+        if (doc) downloadText(doc.content, doc.filename, format === "markdown" ? "text/markdown" : "text/plain");
+      });
+      dialog.querySelector("#doc-close").addEventListener("click", () => { dialog.close(); dialog.remove(); });
+      dialog.addEventListener("close", () => dialog.remove()); // Escape key
+      dialog.showModal();
+      await load();
+    }
+
+    const exportButton = $("#ed-export");
+    const exportMenu = $("#ed-export-menu");
+    const setMenu = (open) => { exportMenu.hidden = !open; exportButton.setAttribute("aria-expanded", String(open)); };
+    exportButton.addEventListener("click", (e) => { e.stopPropagation(); setMenu(exportMenu.hidden); });
+    exportMenu.addEventListener("click", (e) => {
+      const item = e.target.closest("[data-export]");
+      if (!item) return;
+      setMenu(false);
+      runExport(item.dataset.export);
+    });
+    const closeMenu = (e) => { if (!exportMenu.hidden && !e.target.closest(".menu-wrap")) setMenu(false); };
+    document.addEventListener("click", closeMenu);
+
     // ---------- Side panel ----------
     function renderPanel() {
       view.querySelectorAll(".tab").forEach((t) => {
@@ -528,7 +641,7 @@ export default {
       if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
       else if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
       else if (e.key === "Delete" || e.key === "Backspace") { if (selection) { e.preventDefault(); deleteSelection(); } }
-      else if (e.key === "Escape") setSelection(null);
+      else if (e.key === "Escape") { if (!exportMenu.hidden) setMenu(false); else setSelection(null); }
     }
     const onBeforeUnload = (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } };
     const onResize = () => canvas.applyView();
@@ -545,6 +658,7 @@ export default {
     return () => {
       clearTimeout(validateTimer);
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("click", closeMenu);
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("resize", onResize);
       canvas.destroy();

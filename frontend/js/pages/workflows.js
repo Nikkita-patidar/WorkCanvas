@@ -1,6 +1,7 @@
 // Saved workflows: search, sort, open, duplicate and delete.
 import { api } from "../api.js";
 import { html, ic, render, toast, confirmDialog, formatRelative, plural, getPref } from "../ui.js";
+import { parseWorkflowFile } from "../editor/export.js";
 
 const SORTS = {
   updated: (a, b) => new Date(b.updated_at) - new Date(a.updated_at),
@@ -34,7 +35,11 @@ export default {
     render(view, html`
       <div class="page-header">
         <div><h1>Saved workflows</h1><p>Open, duplicate or delete the workflows you've saved.</p></div>
-        <a class="btn btn-secondary" href="#/editor/new">${ic("plus")}Blank workflow</a>
+        <div class="row">
+          <label class="btn btn-secondary" for="import-file" title="Import a workflow exported as JSON">${ic("upload")}Import JSON</label>
+          <input type="file" id="import-file" accept=".json,application/json" class="sr-only">
+          <a class="btn btn-secondary" href="#/editor/new">${ic("plus")}Blank workflow</a>
+        </div>
       </div>
       <div class="toolbar">
         <div class="input-with-icon">${ic("search")}
@@ -81,6 +86,21 @@ export default {
       workflows = await api.listWorkflows();
       if (ctx.isActive()) draw();
     }
+
+    view.querySelector("#import-file").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      e.target.value = ""; // allow importing the same file again
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) return toast("That file is too large (max 2 MB).", "error");
+      try {
+        const payload = parseWorkflowFile(await file.text(), file.name);
+        const saved = await api.createWorkflow(payload);
+        toast(`Imported "${saved.name}".`, "success");
+        location.hash = `#/editor/${saved.id}`;
+      } catch (error) {
+        toast(`Couldn't import: ${error.message}`, "error");
+      }
+    });
 
     search.addEventListener("input", draw);
     sort.addEventListener("change", draw);

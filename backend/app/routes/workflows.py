@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 from backend.app import models
 from backend.app.database import get_db
 from backend.app.schemas import (
+    DocumentRequest,
+    DocumentResponse,
     ExplainRequest,
     ExplainResponse,
     GenerateRequest,
@@ -18,6 +20,7 @@ from backend.app.schemas import (
     WorkflowUpdate,
 )
 from backend.app.services import ai_service
+from backend.app.services.docs_generator import generate_document, slugify
 from backend.app.services.layout import auto_layout
 from backend.app.services.validator import validate_workflow
 
@@ -59,6 +62,17 @@ def validate(graph: WorkflowGraph):
 def layout(graph: WorkflowGraph):
     """Arrange the steps neatly from top to bottom (used by the editor's Auto-arrange)."""
     return auto_layout(graph)
+
+
+@router.post("/document", response_model=DocumentResponse)
+def document(payload: DocumentRequest):
+    """Readable documentation for a workflow, as Markdown or plain text."""
+    content = generate_document(
+        payload, name=payload.name, description=payload.description,
+        explanation=payload.explanation, fmt=payload.format,
+    )
+    extension = "md" if payload.format == "markdown" else "txt"
+    return DocumentResponse(format=payload.format, filename=f"{slugify(payload.name)}.{extension}", content=content)
 
 
 @router.get("", response_model=list[WorkflowSummary])

@@ -627,3 +627,32 @@ kbd { font-family: var(--mono); font-size: 0.75em; padding: 1px 5px; border: 1px
   .editor-name { width: 100%; max-width: none; order: -1; flex-basis: 100%; }
   .tool-group { border-left: none; padding: 0; }
 }
+
+/* ----- Export menu and documentation dialog ----- */
+.menu-wrap { position: relative; }
+.menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 240px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg);
+  padding: 6px; display: flex; flex-direction: column;
+}
+.menu[hidden] { display: none; }
+.menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 9px 10px; border: none; border-radius: var(--radius-sm); background: none; cursor: pointer; font-size: 0.88rem;
+}
+.menu button:hover, .menu button:focus-visible { background: var(--surface-alt); }
+.menu button .icon { color: var(--text-muted); width: 16px; height: 16px; }
+.menu small { color: var(--text-faint); font-family: var(--mono); margin-left: 4px; }
+.menu-sep { height: 1px; background: var(--border); margin: 6px 4px; }
+.menu-label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-faint); padding: 4px 10px; }
+
+.dialog-wide { width: min(820px, calc(100vw - 32px)); }
+.doc-preview {
+  margin: 0; max-height: 55vh; overflow: auto; padding: 16px; border-radius: var(--radius-sm);
+  background: var(--surface-alt); border: 1px solid var(--border);
+  font: 0.82rem/1.55 var(--mono); white-space: pre-wrap; word-break: break-word;
+}
+.segmented { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; }
+.segmented button { padding: 6px 12px; border: none; background: var(--surface); font-size: 0.82rem; font-weight: 600; color: var(--text-muted); cursor: pointer; }
+.segmented button + button { border-left: 1px solid var(--border-strong); }
+.segmented button.active { background: var(--primary-soft); color: var(--primary); }
