@@ -4,6 +4,7 @@
 
 ![Dashboard](docs/screenshots/dashboard.png)
 ![Editor](docs/screenshots/editor.png)
+![Saved workflows](docs/screenshots/workflows.png)
 
 **Built with:** HTML, CSS and JavaScript · FastAPI · SQLite · Claude API
 
