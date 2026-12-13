@@ -65,4 +65,5 @@ export const api = {
   generate: (description) => request("POST", "/api/workflows/generate", { description }),
   explain: (workflow) => request("POST", "/api/workflows/explain", workflow),
   validate: (graph) => request("POST", "/api/workflows/validate", graph),
+  layout: (graph) => request("POST", "/api/workflows/layout", graph),
 };

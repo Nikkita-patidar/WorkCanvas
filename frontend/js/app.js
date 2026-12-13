@@ -4,7 +4,7 @@
 //   #/            Dashboard          #/workflows    Saved workflows
 //   #/generate    AI generator       #/editor/12    Editor for workflow 12
 //   #/settings    Settings           #/editor/new   Editor for a new workflow
-import { html, ic, render, applyTheme } from "./ui.js";
+import { html, ic, render, applyTheme, confirmDialog } from "./ui.js";
 import { refreshSidebarStatus } from "./status.js";
 import dashboard from "./pages/dashboard.js";
 import generate from "./pages/generate.js";
@@ -45,6 +45,9 @@ const notFound = {
 const view = document.getElementById("view");
 let renderCount = 0;
 let cleanup = null;
+let leaveGuard = null;      // a page can say "I have unsaved changes"
+let currentHash = location.hash;
+let ignoreNextHashChange = false;
 
 function currentPath() {
   return (location.hash.replace(/^#/, "") || "/").split("?")[0];
@@ -76,6 +79,9 @@ async function route() {
 
   if (typeof cleanup === "function") cleanup();
   cleanup = null;
+  leaveGuard = null;
+  currentHash = location.hash;
+  view.classList.toggle("view-full", page.layout === "full");
   closeSidebar();
   renderNav(path);
   setTopbar(page);
@@ -84,7 +90,14 @@ async function route() {
   // isActive() lets a page check, after an await, that the user hasn't
   // already navigated somewhere else (so it doesn't draw over the new page).
   const thisRender = ++renderCount;
-  const ctx = { params, isActive: () => thisRender === renderCount };
+  const ctx = {
+    params,
+    isActive: () => thisRender === renderCount,
+    // Return true from fn when leaving would lose work; the user is then asked first.
+    setLeaveGuard: (fn) => { leaveGuard = fn; },
+    // Change the address bar (e.g. #/editor/new -> #/editor/7) without reloading the page.
+    replacePath: (path) => { history.replaceState(null, "", `#${path}`); currentHash = location.hash; renderNav(path); },
+  };
   render(view, "");
   try {
     cleanup = await page.render(view, ctx);
@@ -117,6 +130,24 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSideb
 // Follow the operating system theme when the preference is "system".
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme());
 
-window.addEventListener("hashchange", route);
+window.addEventListener("hashchange", async () => {
+  if (ignoreNextHashChange) { ignoreNextHashChange = false; return; }
+  if (leaveGuard && leaveGuard()) {
+    const target = location.hash;
+    ignoreNextHashChange = true;
+    location.hash = currentHash; // stay here while we ask
+    const ok = await confirmDialog({
+      title: "Leave without saving?",
+      message: "You have unsaved changes in this workflow. If you leave now, they will be lost.",
+      confirmText: "Leave without saving",
+      danger: true,
+    });
+    if (!ok) return;
+    leaveGuard = null;
+    location.hash = target;
+    return;
+  }
+  route();
+});
 route();
 refreshSidebarStatus();

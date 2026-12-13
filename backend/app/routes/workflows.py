@@ -18,6 +18,7 @@ from backend.app.schemas import (
     WorkflowUpdate,
 )
 from backend.app.services import ai_service
+from backend.app.services.layout import auto_layout
 from backend.app.services.validator import validate_workflow
 
 router = APIRouter(prefix="/api/workflows", tags=["workflows"])
@@ -52,6 +53,12 @@ def explain(payload: ExplainRequest):
 def validate(graph: WorkflowGraph):
     """Check a workflow's structure without saving it."""
     return validate_workflow(graph)
+
+
+@router.post("/layout", response_model=WorkflowGraph)
+def layout(graph: WorkflowGraph):
+    """Arrange the steps neatly from top to bottom (used by the editor's Auto-arrange)."""
+    return auto_layout(graph)
 
 
 @router.get("", response_model=list[WorkflowSummary])

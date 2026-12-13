@@ -274,3 +274,15 @@ def test_layout_spreads_siblings_horizontally():
     nodes = {n.id: n.position for n in auto_layout(graph).nodes}
     assert nodes["x"].y == nodes["z"].y
     assert nodes["x"].x < nodes["z"].x
+
+
+def test_layout_endpoint_arranges_positions(client):
+    graph = {
+        "nodes": [{"id": "s", "type": "start", "label": "S", "position": {"x": 999, "y": 999}},
+                  {"id": "e", "type": "end", "label": "E", "position": {"x": 999, "y": 999}}],
+        "edges": [{"id": "1", "source": "s", "target": "e"}],
+    }
+    data = client.post("/api/workflows/layout", json=graph).json()
+    y = {n["id"]: n["position"]["y"] for n in data["nodes"]}
+    assert y["s"] < y["e"]
+    assert data["edges"] == [{"id": "1", "source": "s", "target": "e", "label": ""}]
