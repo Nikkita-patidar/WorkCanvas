@@ -122,7 +122,7 @@ export function formatDate(iso) {
 }
 
 // ---------- Preferences (saved in this browser) ----------
-const PREF_DEFAULTS = { theme: "system", confirmDelete: true };
+const PREF_DEFAULTS = { theme: "light", confirmDelete: true };
 
 export function getPref(name) {
   const stored = localStorage.getItem(`wc:${name}`);
