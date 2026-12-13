@@ -1,7 +1,8 @@
 """WorkCanvas entry point.
 
-Run with:  uvicorn backend.app.main:app --reload --port 8000
+Run with:  uvicorn backend.app.main:app --port 8000
 """
+import mimetypes
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -10,6 +11,11 @@ from fastapi.staticfiles import StaticFiles
 from backend.app.config import FRONTEND_DIR, settings
 from backend.app.database import init_db
 from backend.app.routes import health, workflows
+
+# Some Windows setups map .js to text/plain in the registry, which makes
+# browsers refuse to load JavaScript modules. Set the correct types explicitly.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
 
 
 @asynccontextmanager
