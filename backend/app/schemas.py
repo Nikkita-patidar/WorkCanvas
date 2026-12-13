@@ -102,3 +102,31 @@ class ValidationResult(BaseModel):
     valid: bool                # True when there are no errors (warnings are OK)
     errors: list[ValidationIssue] = Field(default_factory=list)
     warnings: list[ValidationIssue] = Field(default_factory=list)
+
+
+# ---------- AI endpoints ----------
+
+class GenerateRequest(BaseModel):
+    description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=4000)]
+
+
+class GenerateResponse(WorkflowCreate):
+    """A generated (not yet saved) workflow, plus its validation result."""
+    validation: ValidationResult
+    repaired: bool = False  # True if a second AI pass was needed to fix problems
+
+
+class ExplainRequest(WorkflowGraph):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+    description: Description = ""
+
+
+class StepExplanation(BaseModel):
+    node_id: str
+    label: str
+    explanation: str
+
+
+class ExplainResponse(BaseModel):
+    summary: str
+    steps: list[StepExplanation]

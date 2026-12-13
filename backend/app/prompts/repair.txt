@@ -1,0 +1,13 @@
+The workflow below was generated from the user's description, but an automatic check found structural problems in it. Return a corrected version of the complete workflow that fixes every problem listed, while keeping the same meaning, the same steps where possible, and the same style.
+
+<process_description>
+{description}
+</process_description>
+
+<workflow_json>
+{workflow_json}
+</workflow_json>
+
+<problems>
+{problems}
+</problems>

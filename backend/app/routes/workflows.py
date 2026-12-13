@@ -1,4 +1,4 @@
-"""Workflow endpoints: validate, plus create, list, open, update, delete."""
+"""Workflow endpoints: AI generate/explain, validate, and create/list/open/update/delete."""
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -6,6 +6,10 @@ from sqlalchemy.orm import Session
 from backend.app import models
 from backend.app.database import get_db
 from backend.app.schemas import (
+    ExplainRequest,
+    ExplainResponse,
+    GenerateRequest,
+    GenerateResponse,
     ValidationResult,
     WorkflowCreate,
     WorkflowGraph,
@@ -13,6 +17,7 @@ from backend.app.schemas import (
     WorkflowSummary,
     WorkflowUpdate,
 )
+from backend.app.services import ai_service
 from backend.app.services.validator import validate_workflow
 
 router = APIRouter(prefix="/api/workflows", tags=["workflows"])
@@ -23,6 +28,24 @@ def get_or_404(db: Session, workflow_id: int) -> models.Workflow:
     if workflow is None:
         raise HTTPException(status_code=404, detail=f"Workflow {workflow_id} not found")
     return workflow
+
+
+@router.post("/generate", response_model=GenerateResponse)
+def generate(payload: GenerateRequest):
+    """Turn a plain-English description into a workflow (not saved yet)."""
+    try:
+        return ai_service.generate_workflow(payload.description)
+    except ai_service.AIServiceError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message)
+
+
+@router.post("/explain", response_model=ExplainResponse)
+def explain(payload: ExplainRequest):
+    """Explain each step of a workflow in simple language."""
+    try:
+        return ai_service.explain_workflow(payload, name=payload.name, description=payload.description)
+    except ai_service.AIServiceError as e:
+        raise HTTPException(status_code=e.status_code, detail=e.message)
 
 
 @router.post("/validate", response_model=ValidationResult)

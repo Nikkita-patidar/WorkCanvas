@@ -14,6 +14,11 @@ FRONTEND_DIR = BASE_DIR / "frontend"
 
 load_dotenv(BASE_DIR / ".env")
 
+# An empty "ANTHROPIC_API_KEY=" line would count as a (blank) key and stop the
+# SDK from finding other credentials, so remove it when it is empty.
+if not os.environ.get("ANTHROPIC_API_KEY", "").strip():
+    os.environ.pop("ANTHROPIC_API_KEY", None)
+
 
 class Settings:
     app_name: str = "WorkCanvas"
@@ -22,7 +27,7 @@ class Settings:
 
     def __init__(self) -> None:
         self.anthropic_api_key: str = os.getenv("ANTHROPIC_API_KEY", "").strip()
-        self.anthropic_model: str = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5").strip()
+        self.anthropic_model: str = os.getenv("ANTHROPIC_MODEL", "").strip() or "claude-opus-5-5"
         url = os.getenv("DATABASE_URL", "").strip() or "sqlite:///./workcanvas.db"
         # Make a relative SQLite path ("./file.db") relative to the project
         # folder, so the same database is used no matter where you start the server.
